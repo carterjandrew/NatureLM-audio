@@ -756,7 +756,7 @@ class NatureLM(nn.Module, PyTorchModelHubMixin):
 
 
     @torch.inference_mode()
-    def generate(self, samples, generate_cfg, prompts) -> list[str]:
+    def generate(self, samples, generate_cfg, prompts) -> (list[str], list[torch.Tensor]):
         merging_alpha = getattr(generate_cfg, "merging_alpha", 1.0)
         if merging_alpha != 1.0:
             self.model_merging_scaling(merging_alpha)
@@ -807,4 +807,4 @@ class NatureLM(nn.Module, PyTorchModelHubMixin):
             )
         text = self.llama_tokenizer.batch_decode(outputs, skip_special_tokens=True)
 
-        return text
+        return text, split_audio_embeds

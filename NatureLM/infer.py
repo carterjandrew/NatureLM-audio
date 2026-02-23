@@ -93,6 +93,7 @@ def sliding_window_inference(
     window_length = int(window_length_seconds * input_sr)
 
     output = ""
+    embeddings = []
     while True:
         chunk = audio_array[start : start + window_length]
         if chunk.shape[-1] < int(_MIN_CHUNK_LENGTH_SECONDS * input_sr):
@@ -110,11 +111,15 @@ def sliding_window_inference(
         input_to_model = move_to_device(input_to_model, device)
 
         # generate
-        prediction: str = model.generate(input_to_model, cfg.generate, prompt_list)[0]
+        pred_list, embedding = model.generate(input_to_model, cfg.generate, prompt_list)
+        prediction = pred_list[0]
 
         # Post-process the prediction
         prediction = output_template(prediction, start / input_sr, (start + window_length) / input_sr)
         output += prediction
+
+        # Append the embedding
+        embeddings.append(embedding)
 
         # Move the window
         start += stride
@@ -122,7 +127,7 @@ def sliding_window_inference(
         if start + window_length > audio_array.shape[-1]:
             break
 
-    return output
+    return output, embeddings
 
 
 class Pipeline:
@@ -287,11 +292,12 @@ def main(
     processor = NatureLMAudioProcessor(sample_rate=_SAMPLE_RATE, max_length_seconds=_MAX_LENGTH_SECONDS)
 
     # Run inference
-    results = {"audio_path": [], "output": []}
+    results = {"audio_path": [], "output": [], "audio_embedding": []}
     for path in audio_paths:
-        output = sliding_window_inference(path, query, processor, model, cfg, window_length_seconds, hop_length_seconds)
+        output, audio_embedding = sliding_window_inference(path, query, processor, model, cfg, window_length_seconds, hop_length_seconds)
         results["audio_path"].append(str(path))
         results["output"].append(output)
+        results["audio_embedding"].append(audio_embedding)
         print(f"Processed {path}, model output:\n=======\n{output}\n=======\n")
 
     # Save results as a csv

@@ -33,8 +33,8 @@ def prompt_lm(audios: list[str], messages: list[dict[str, str]]):
 
     # print(f"{prompt_text=}")
     with torch.cuda.amp.autocast(dtype=torch.float16):
-        llm_answer = MODEL.generate(samples, CONFIG.generate, prompts=[prompt_text])
-    return llm_answer[0]
+        llm_answer, audio_embeds = MODEL.generate(samples, CONFIG.generate, prompts=[prompt_text])
+    return llm_answer[0], audio_embeds
 
 
 def _multimodal_textbox_factory():
@@ -85,7 +85,7 @@ def combine_model_inputs(msgs: list[dict[str, str]]) -> dict[str, list[str]]:
 
 def bot_response(history: list):
     combined_inputs = combine_model_inputs(history)
-    response = prompt_lm(combined_inputs["files"], combined_inputs["messages"])
+    response, _ = prompt_lm(combined_inputs["files"], combined_inputs["messages"])
     history.append({"role": "assistant", "content": response})
 
     return history
@@ -141,7 +141,8 @@ def run_batch_inference(files, task, progress=gr.Progress()) -> str:
     prompt = "<Audio><AudioHere></Audio> " + task
 
     for file in progress.tqdm(files):
-        outputs.append(prompt_lm([file], [{"role": "user", "content": prompt}]))
+        response, audio_embeds = prompt_lm([file], [{"role": "user", "content": prompt}])
+        outputs.append(response)
 
     batch_summary: str = summarize_batch_results(outputs)
     report = f"Batch summary:\n{batch_summary}\n\n"
